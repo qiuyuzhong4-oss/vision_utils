@@ -97,3 +97,39 @@ MoMo 的最终审计报告在 `generated/momo_xacro_tf_audit.md`，展开后的 
 - `configs/`: 放项目路径、传感器清单、粗略外参模板。
 - `docs/`: 放传承文档和流程约定。
 - `src/vision_model_workbench/`: ROS2 Python 包。
+
+## GitHub 推送
+
+本仓库已经配置为使用 GitHub Deploy Key 推送，远程地址应为：
+
+```bash
+git@github.com-vision-utils:qiuyuzhong4-oss/vision_utils.git
+```
+
+日常更新代码后，按下面流程提交并推送：
+
+```bash
+cd /home/liantian/vision_utils
+git status
+git add .
+git commit -m "update vision utils"
+git push
+```
+
+如果需要重新确认远程地址：
+
+```bash
+git remote -v
+```
+
+如果远程地址不是 `github.com-vision-utils`，可以重新设置：
+
+```bash
+git remote set-url origin git@github.com-vision-utils:qiuyuzhong4-oss/vision_utils.git
+```
+
+本地 SSH 配置依赖 `~/.ssh/config` 中的 `github.com-vision-utils` host，使用的私钥是：
+
+```bash
+~/.ssh/vision_utils_deploy_ed25519
+```
