@@ -1,0 +1,81 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="r2_rough_sensor_frames">
+  <!--
+    Minimal ROS-side model for early vision calibration workflow.
+
+    This is not a CAD export. It exists so the vision team can run RViz/TF and
+    calibration code before the SolidWorks assembly is exported.
+
+    Replace the origin values with ruler measurements, then run vmb-audit-urdf.
+  -->
+
+  <xacro:arg name="camera_xyz" default="0.30 0.00 0.35"/>
+  <xacro:arg name="camera_rpy" default="0 0 0"/>
+  <xacro:arg name="lidar_xyz" default="0.20 0.00 0.45"/>
+  <xacro:arg name="lidar_rpy" default="0 0 0"/>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.60 0.45 0.08"/>
+      </geometry>
+      <material name="base_gray">
+        <color rgba="0.35 0.35 0.35 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.09 0.025 0.025"/>
+      </geometry>
+      <material name="camera_blue">
+        <color rgba="0.0 0.25 0.9 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="base_to_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="$(arg camera_xyz)" rpy="$(arg camera_rpy)"/>
+  </joint>
+
+  <link name="camera_optical_frame"/>
+
+  <joint name="camera_to_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.57079632679 0 -1.57079632679"/>
+  </joint>
+
+  <link name="lidar_link">
+    <visual>
+      <origin xyz="0 0 0.025" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.045" length="0.05"/>
+      </geometry>
+      <material name="lidar_green">
+        <color rgba="0.0 0.65 0.2 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="base_to_lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="$(arg lidar_xyz)" rpy="$(arg lidar_rpy)"/>
+  </joint>
+
+  <link name="lidar_frame"/>
+
+  <joint name="lidar_to_measurement_joint" type="fixed">
+    <parent link="lidar_link"/>
+    <child link="lidar_frame"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+</robot>
+

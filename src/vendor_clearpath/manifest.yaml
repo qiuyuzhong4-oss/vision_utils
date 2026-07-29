@@ -1,0 +1,33 @@
+name: vendor_clearpath
+source_project: /home/liantian/clearpath_common
+source_branch: jazzy
+source_commit: 90f6eed
+copied_into: /home/liantian/vision_utils/src/vendor_clearpath
+packages:
+  - name: clearpath_sensors_description
+    path: /home/liantian/vision_utils/src/vendor_clearpath/clearpath_sensors_description
+    size: 48M
+    purpose: Reusable camera, lidar, GNSS, IMU, and sensor xacro components.
+  - name: clearpath_mounts_description
+    path: /home/liantian/vision_utils/src/vendor_clearpath/clearpath_mounts_description
+    size: 1.7M
+    purpose: Reusable sensor mount xacro components.
+
+important_sensor_macros:
+  cameras:
+    - intel_realsense: D415/D435/D435i/D455/D456 wrapper
+    - luxonis_oakd
+    - stereolabs_zed
+    - flir_blackfly
+    - axis_camera
+  lidars:
+    - hokuyo_ust
+    - sick_lms1xx
+    - velodyne_lidar
+    - ouster_os1
+    - seyond_lidar
+
+notes:
+  - These packages are now vendored inside vision_utils and no longer require /home/liantian/clearpath_common for normal colcon builds.
+  - Xacro includes still use $(find clearpath_sensors_description), which works after sourcing /home/liantian/vision_utils/install/setup.bash.
+  - Clearpath files keep their upstream package names, so avoid also sourcing another workspace with different versions unless intentional.

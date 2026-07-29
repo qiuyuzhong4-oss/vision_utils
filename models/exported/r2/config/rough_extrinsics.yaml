@@ -1,0 +1,15 @@
+robot: r2
+base_frame: base_link
+note: Placeholder values for the temporary ROS-side rough model. Replace with ruler measurements.
+
+camera:
+  child_frame: camera_link
+  optical_frame: camera_optical_frame
+  xyz_m: [0.30, 0.00, 0.35]
+  rpy_rad: [0.0, 0.0, 0.0]
+
+lidar:
+  child_frame: lidar_link
+  measurement_frame: lidar_frame
+  xyz_m: [0.20, 0.00, 0.45]
+  rpy_rad: [0.0, 0.0, 0.0]

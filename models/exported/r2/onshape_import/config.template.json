@@ -1,0 +1,5 @@
+{
+  "url": "PASTE_ONSHAPE_ASSEMBLY_URL_HERE",
+  "output_format": "urdf",
+  "output_filename": "r2_from_onshape"
+}

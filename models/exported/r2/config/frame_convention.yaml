@@ -1,0 +1,36 @@
+robot: r2
+base_frame: base_link
+
+camera:
+  physical_part: 英特尔深度相机D435.SLDPRT
+  mount_parts:
+    - 相机固定打印件.SLDPRT
+    - 视觉板11.SLDPRT
+  frames:
+    body: camera_link
+    optical: camera_optical_frame
+  required_joint_chain:
+    - parent: base_link
+      child: camera_link
+      type: fixed
+    - parent: camera_link
+      child: camera_optical_frame
+      type: fixed
+
+lidar:
+  physical_part: mid360激光雷达.SLDPRT
+  mount_parts:
+    - 雷达支撑板.SLDPRT
+    - 雷达支撑板1.SLDPRT
+    - 雷达支撑板支撑打印件.SLDPRT
+  frames:
+    body: lidar_link
+    measurement: lidar_frame
+  required_joint_chain:
+    - parent: base_link
+      child: lidar_link
+      type: fixed
+    - parent: lidar_link
+      child: lidar_frame
+      type: fixed
+

@@ -1,0 +1,60 @@
+name: r2
+type: exported_ros_description
+source_raw_model: /home/liantian/vision_utils/models/raw/r2/solidworks
+status: ubuntu_native_solidworks_import_failed_but_rough_ros_model_available
+
+expected_outputs:
+  urdf_dir: /home/liantian/vision_utils/models/exported/r2/urdf
+  xacro_dir: /home/liantian/vision_utils/models/exported/r2/xacro
+  meshes_dir: /home/liantian/vision_utils/models/exported/r2/meshes
+  config_dir: /home/liantian/vision_utils/models/exported/r2/config
+  reports_dir: /home/liantian/vision_utils/models/exported/r2/reports
+
+current_files:
+  urdf: []
+  xacro: []
+  sdf: []
+
+export_tests:
+  freecad_solidworks_native:
+    report: /home/liantian/vision_utils/models/exported/r2/reports/freecad_solidworks_export_test.md
+    json_log: /home/liantian/vision_utils/models/exported/r2/reports/freecad_solidworks_export_test.json
+    tested_files:
+      - /home/liantian/vision_utils/models/raw/r2/solidworks/英特尔深度相机D435.SLDPRT
+      - /home/liantian/vision_utils/models/raw/r2/solidworks/mid360激光雷达.SLDPRT
+      - /home/liantian/vision_utils/models/raw/r2/solidworks/R2底盘二代.SLDASM
+    result: failed
+    reason: FreeCAD 1.1.1 reported invalid project file / no supported file format for native SolidWorks files.
+
+workarounds:
+  rough_ros_model:
+    xacro: /home/liantian/vision_utils/models/exported/r2/rough_model/r2_rough_sensor_frames.urdf.xacro
+    urdf: /home/liantian/vision_utils/models/exported/r2/urdf/r2_rough_sensor_frames.urdf
+    audit_report: /home/liantian/vision_utils/models/exported/r2/reports/r2_rough_sensor_frames_audit.md
+    purpose: Immediate TF/RViz/calibration workflow without CAD geometry.
+  onshape_import_pack:
+    zip: /home/liantian/vision_utils/models/exported/r2/onshape_import/r2_solidworks_native_pack.zip
+    config_template: /home/liantian/vision_utils/models/exported/r2/onshape_import/config.template.json
+    env_template: /home/liantian/vision_utils/models/exported/r2/onshape_import/.env.template
+    purpose: Upload/import native SolidWorks files into Onshape, then export with onshape-to-robot after frame cleanup.
+  options_doc: /home/liantian/vision_utils/models/exported/r2/EXPORT_OPTIONS.md
+
+required_fixed_transforms:
+  - parent: base_link
+    child: camera_link
+    type: fixed
+  - parent: camera_link
+    child: camera_optical_frame
+    type: fixed
+  - parent: base_link
+    child: lidar_link
+    type: fixed
+  - parent: lidar_link
+    child: lidar_frame
+    type: fixed
+
+audit_command_template: >-
+  /home/liantian/vision_utils/bin/vmb-audit-urdf
+  /home/liantian/vision_utils/models/exported/r2/urdf/<exported_robot>.urdf
+  --base base_link
+  --targets camera_link camera_optical_frame lidar_link lidar_frame
