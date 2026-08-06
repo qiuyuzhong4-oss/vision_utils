@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>机器人语义坐标系工作台</title>
+  <style>
+    :root { color-scheme: dark; --bg:#171a1f; --panel:#22262d; --line:#343a45;
+      --text:#e4e8ef; --muted:#8e98a8; --blue:#55b8ff; --yellow:#ffcc00; }
+    * { box-sizing: border-box; }
+    html, body { height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--text);
+      font:13px/1.45 system-ui,"Noto Sans CJK SC",sans-serif; }
+    #app { height:100%; min-height:0; overflow:hidden; display:grid;
+      grid-template-columns:310px minmax(360px,1fr) 340px; grid-template-rows:minmax(0,1fr); }
+    aside { min-width:0; min-height:0; background:var(--panel); display:flex; flex-direction:column; }
+    #left { border-right:1px solid var(--line); }
+    #right { border-left:1px solid var(--line); overflow:auto; }
+    header { padding:12px; border-bottom:1px solid var(--line); }
+    h1 { margin:0 0 3px; font-size:16px; }
+    h2 { margin:0 0 8px; font-size:13px; color:#fff; }
+    .muted { color:var(--muted); font-size:11px; }
+    input, button, select { font:inherit; }
+    input, select { width:100%; background:#14171c; color:var(--text); border:1px solid #414957;
+      border-radius:4px; padding:6px 7px; }
+    button { border:1px solid #48515f; border-radius:4px; background:#343b46;
+      color:var(--text); padding:6px 9px; cursor:pointer; }
+    button:hover { background:#424b59; }
+    button.primary { background:#286da3; border-color:#3c8bc5; }
+    button.good { background:#28663e; border-color:#3c8854; }
+    button.danger { background:#633033; border-color:#814247; }
+    .tabs { display:flex; gap:4px; margin-top:9px; }
+    .tabs button { flex:1; padding:4px; }
+    .tabs button.active { background:#285b83; border-color:#4389bb; }
+    #search { margin-top:9px; }
+    #list { flex:1; overflow:auto; padding:5px; }
+    .row { padding:6px 7px; border-radius:4px; cursor:pointer; border:1px solid transparent; }
+    .row:hover { background:#2b313a; }
+    .row.selected { background:#594b1d; border-color:#9c7d22; }
+    .row .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .row .sub { color:var(--muted); font-size:10px; overflow:hidden;
+      text-overflow:ellipsis; white-space:nowrap; }
+    .badge { display:inline-block; margin-left:5px; padding:0 4px; border-radius:3px;
+      background:#285b83; color:#bfe6ff; font-size:9px; vertical-align:1px; }
+    #viewport { position:relative; min-width:0; min-height:0; height:100%; overflow:hidden;
+      background:linear-gradient(#e9edf2,#bdc4cc); }
+    urdf-manipulator { position:absolute; inset:0; display:block; }
+    #loading { position:absolute; left:50%; top:18px; transform:translateX(-50%);
+      z-index:4; padding:8px 14px; border-radius:6px; background:#18202be8; }
+    #hint { position:absolute; left:10px; bottom:9px; z-index:4; color:#222b35;
+      background:#ffffffb8; padding:4px 8px; border-radius:4px; pointer-events:none; }
+    #hover { display:none; position:absolute; z-index:5; pointer-events:none;
+      background:#111c; color:white; padding:3px 7px; border-radius:4px; }
+    .section { padding:12px; border-bottom:1px solid var(--line); }
+    .label { display:block; color:var(--muted); font-size:11px; margin:7px 0 3px; }
+    .value { word-break:break-all; color:#cbe9ff; }
+    .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+    .grid3 input { text-align:right; }
+    .actions { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+    .actions button { flex:1; min-width:90px; }
+    #frameList .frame { padding:5px 0; border-bottom:1px solid #303640; cursor:pointer; }
+    #frameList .frame:hover { color:#fff; }
+    #jointList { max-height:180px; overflow:auto; }
+    .joint { display:grid; grid-template-columns:minmax(0,1fr) 85px; gap:6px;
+      align-items:center; margin:5px 0; }
+    .joint span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #status { padding:9px 12px; color:#9bd7ac; min-height:38px; }
+    @media (max-width:1000px) {
+      #app { grid-template-columns:240px minmax(320px,1fr) 300px; }
+    }
+  </style>
+  <script type="importmap">
+  {"imports":{
+    "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/examples/jsm/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+  }}
+  </script>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <header>
+      <h1>元件与文件</h1>
+      <div id="modelSummary" class="muted">正在读取模型…</div>
+      <label class="label" for="meshSource">三维显示模型</label>
+      <select id="meshSource">
+        <option value="visual">彩色 visual（DAE，接近 SolidWorks）</option>
+        <option value="collision">快速 collision（STL，无配色）</option>
+      </select>
+      <input id="search" placeholder="搜索 link 或 mesh 文件">
+      <div class="tabs">
+        <button id="tabLinks" class="active">Link 实例</button>
+        <button id="tabMeshes">Mesh 文件</button>
+      </div>
+    </header>
+    <div id="list"></div>
+  </aside>
+
+  <main id="viewport">
+    <urdf-manipulator id="viewer" up="Z" highlight-color="#ffcc00"></urdf-manipulator>
+    <div id="loading">加载 Three.js 与机器人模型…</div>
+    <div id="hover"></div>
+    <div id="hint">左键拖动旋转 · 右键拖动平移 · 滚轮缩放 · 单击元件选择</div>
+  </main>
+
+  <aside id="right">
+    <div class="section">
+      <h2>当前选择</h2>
+      <span class="label">原始 link</span>
+      <div id="selectedLink" class="value">尚未选择</div>
+      <span class="label">visual mesh</span>
+      <div id="selectedMeshes" class="muted">-</div>
+      <div id="overlapWrap" hidden>
+        <label class="label" for="overlapCandidates">此位置的重叠元件</label>
+        <select id="overlapCandidates"></select>
+        <div class="muted" style="margin-top:4px">可直接选择被前方零件遮挡的 link</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>基准坐标系</h2>
+      <div class="muted">只决定导出坐标相对谁计算，不修改原 URDF</div>
+      <div class="muted" style="margin-top:5px">URDF 原始根：<span id="urdfRoot">-</span></div>
+      <span class="label">语义名称</span>
+      <input id="baseName" value="base_link">
+      <div class="muted" style="margin-top:5px">当前零件：<span id="baseSource">-</span></div>
+      <div class="actions"><button id="setBase">把所选元件设为基准</button></div>
+    </div>
+
+    <div class="section">
+      <h2>导出所选元件坐标</h2>
+      <span class="label">输出名称（不修改原 URDF）</span>
+      <input id="frameName" placeholder="默认使用所选 link 名称">
+      <details style="margin-top:8px">
+        <summary class="muted" style="cursor:pointer">高级：坐标原点附加偏移（通常保持 0）</summary>
+        <span class="label">相对所选 link 的局部 xyz（m）</span>
+        <div class="grid3"><input id="x" value="0"><input id="y" value="0"><input id="z" value="0"></div>
+        <span class="label">局部 roll / pitch / yaw（rad）</span>
+        <div class="grid3"><input id="roll" value="0"><input id="pitch" value="0"><input id="yaw" value="0"></div>
+      </details>
+      <div class="actions">
+        <button id="upsertFrame" class="good">添加所选元件</button>
+        <button id="removeFrame" class="danger">从列表移除</button>
+      </div>
+      <div class="label">已经加入坐标导出列表</div>
+      <div id="frameList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="section">
+      <h2>移动关节计算位置</h2>
+      <div id="jointHelp" class="muted">revolute 单位 rad，prismatic 单位 m</div>
+      <div id="jointList"></div>
+    </div>
+
+    <div class="section">
+      <button id="save" class="primary" style="width:100%">保存工作台并生成坐标 YAML</button>
+      <div class="muted" style="margin-top:7px">所有操作只写工作台 YAML 和生成文件，原始 URDF 保持不变。</div>
+      <div id="outputs" class="muted" style="margin-top:7px"></div>
+    </div>
+    <div id="status"></div>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+const { default: URDFManipulator } = await import(
+  'https://unpkg.com/urdf-loader@0.12.7/src/urdf-manipulator-element.js');
+customElements.define('urdf-manipulator', URDFManipulator);
+
+const $ = id => document.getElementById(id);
+const viewer = $('viewer');
+const loading = $('loading');
+const listEl = $('list');
+let cfg, index;
+let tab = 'links';
+let selectedLinks = [];
+let primaryLink = null;
+let selectedMeshFile = null;
+let frames = [];
+let base = null;
+let savedMaterials = new Map();
+let axes = null;
+let dragControlsDisposed = false;
+
+// A SolidWorks assembly contains many instances of the same part.  Cache one
+// parsed mesh per file and clone it for every link, instead of downloading and
+// parsing the same DAE repeatedly.
+const meshCache = new Map();
+let meshRequestId = 0;
+viewer.loadMeshFunc = (path, manager, done) => {
+  let promise = meshCache.get(path);
+  if (!promise) {
+    promise = new Promise((resolve, reject) => {
+      if (/\.dae(?:$|\?)/i.test(path)) {
+        new ColladaLoader(manager).load(path, dae => resolve(dae.scene), undefined, reject);
+      } else if (/\.stl(?:$|\?)/i.test(path)) {
+        new STLLoader(manager).load(path,
+          geometry => resolve(new THREE.Mesh(geometry, new THREE.MeshPhongMaterial())),
+          undefined, reject);
+      } else {
+        reject(new Error(`不支持的 mesh 格式：${path}`));
+      }
+    });
+    meshCache.set(path, promise);
+  }
+  const token = `vmb-cache:${meshRequestId++}:${path}`;
+  manager.itemStart(token);
+  promise.then(object => {
+    done(object.clone(true));
+    manager.itemEnd(token);
+  }).catch(error => {
+    done(null, error);
+    manager.itemError(token);
+    manager.itemEnd(token);
+  });
+};
+
+function status(message, error = false) {
+  $('status').textContent = message;
+  $('status').style.color = error ? '#ff9292' : '#9bd7ac';
+}
+
+function basename(value) { return value.split('/').pop(); }
+function number(id) {
+  const value = Number($(id).value);
+  if (!Number.isFinite(value)) throw new Error(`${id} 必须是数字`);
+  return value;
+}
+function frameNameOk(value) { return /^[A-Za-z][A-Za-z0-9_]*$/.test(value); }
+function defaultFrameName(linkName) {
+  let value = String(linkName || '').replace(/[^A-Za-z0-9_]/g, '_');
+  if (!/^[A-Za-z]/.test(value)) value = `link_${value}`;
+  return value || 'selected_link';
+}
+function ownMeshes(link, callback) {
+  if (!link) return;
+  (function walk(node) {
+    for (const child of node.children || []) {
+      if (child.isURDFJoint) continue;
+      if (child.isMesh && !child.userData.vmbHelper) callback(child);
+      walk(child);
+    }
+  })(link);
+}
+function cloneTint(material, selected, opacity) {
+  if (Array.isArray(material)) return material.map(m => cloneTint(m, selected, opacity));
+  const result = material.clone();
+  result.transparent = opacity < 0.999 || result.transparent;
+  result.opacity = opacity;
+  if (selected) {
+    if (result.emissive) {
+      result.emissive = new THREE.Color(cfg.ui.highlight.selected_color || '#ffcc00');
+      result.emissiveIntensity = 0.9;
+    } else if (result.color) {
+      result.color = result.color.clone().lerp(
+        new THREE.Color(cfg.ui.highlight.selected_color || '#ffcc00'), 0.65);
+    }
+  }
+  return result;
+}
+function restoreMaterials() {
+  for (const [mesh, material] of savedMaterials) mesh.material = material;
+  savedMaterials.clear();
+  if (axes) { axes.removeFromParent(); axes = null; }
+}
+function applyHighlight() {
+  if (!viewer.robot) return;
+  restoreMaterials();
+  const chosen = new Set(selectedLinks);
+  const selectedOpacity = Number(cfg.ui.highlight.selected_opacity ?? 1);
+  const dim = Number(cfg.ui.highlight.unselected_opacity ?? 0.22);
+  for (const [name, link] of Object.entries(viewer.robot.links)) {
+    ownMeshes(link, mesh => {
+      savedMaterials.set(mesh, mesh.material);
+      mesh.material = cloneTint(
+        mesh.material, chosen.has(name), chosen.has(name) ? selectedOpacity : dim);
+    });
+  }
+  if (primaryLink && cfg.ui.highlight.show_selected_axes) {
+    const link = viewer.robot.links[primaryLink];
+    if (link) {
+      axes = new THREE.AxesHelper(Number(cfg.ui.highlight.axes_length_m || 0.15));
+      axes.userData.vmbHelper = true;
+      axes.raycast = () => {};
+      link.add(axes);
+    }
+  }
+  viewer.redraw?.();
+}
+
+function showOverlapCandidates(candidates, selectedName) {
+  const wrap = $('overlapWrap');
+  const select = $('overlapCandidates');
+  if (!candidates || candidates.length < 2) {
+    wrap.hidden = true;
+    select.replaceChildren();
+    return;
+  }
+  select.replaceChildren();
+  for (const name of candidates) {
+    const option = document.createElement('option');
+    option.value = name; option.textContent = name; option.selected = name === selectedName;
+    select.append(option);
+  }
+  select.onchange = () => selectLinks([select.value], select.value, null, candidates);
+  wrap.hidden = false;
+}
+
+function selectLinks(names, primary = null, meshFile = null, overlapCandidates = null) {
+  selectedLinks = names;
+  primaryLink = primary || names[0] || null;
+  selectedMeshFile = meshFile;
+  $('selectedLink').textContent = primaryLink || '尚未选择';
+  const visuals = primaryLink ? index.links[primaryLink]?.visuals || [] : [];
+  $('selectedMeshes').textContent = selectedMeshFile
+    ? `${selectedMeshFile}（${names.length} 个实例）`
+    : visuals.map(v => v.filename).join('\n') || '-';
+  const existing = frames.find(frame => frame.source_link === primaryLink);
+  $('frameName').value = existing?.frame_name || defaultFrameName(primaryLink);
+  const xyz = existing?.local_offset?.xyz || [0, 0, 0];
+  const rpy = existing?.local_offset?.rpy || [0, 0, 0];
+  ['x','y','z'].forEach((id, i) => $(id).value = xyz[i]);
+  ['roll','pitch','yaw'].forEach((id, i) => $(id).value = rpy[i]);
+  showOverlapCandidates(overlapCandidates, primaryLink);
+  applyHighlight();
+  renderList();
+}
+
+function focusLink(name) {
+  const link = viewer.robot?.links?.[name];
+  if (!link) return;
+  const box = new THREE.Box3().setFromObject(link);
+  if (box.isEmpty()) return;
+  const center = box.getCenter(new THREE.Vector3());
+  const size = Math.max(box.getSize(new THREE.Vector3()).length(), 0.05);
+  viewer.controls.target.copy(center);
+  viewer.camera.position.copy(center).add(new THREE.Vector3(size, size * 0.7, size));
+  viewer.controls.update();
+  viewer.redraw?.();
+}
+
+function renderList() {
+  const query = $('search').value.trim().toLocaleLowerCase();
+  listEl.replaceChildren();
+  if (tab === 'links') {
+    for (const name of Object.keys(index.links).sort()) {
+      const meshes = index.links[name].visuals.map(v => basename(v.filename));
+      if (query && !`${name} ${meshes.join(' ')}`.toLocaleLowerCase().includes(query)) continue;
+      const row = document.createElement('div'); row.className = 'row';
+      if (selectedLinks.includes(name)) row.classList.add('selected');
+      const title = document.createElement('div'); title.className = 'name'; title.textContent = name;
+      if (name === base.source_link) {
+        const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = 'BASE';
+        title.appendChild(badge);
+      }
+      const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = meshes.join(', ') || '无 visual mesh';
+      row.append(title, sub);
+      row.onclick = () => {
+        selectLinks([name], name);
+        if (cfg.ui.selection?.focus_on_select) focusLink(name);
+      };
+      row.ondblclick = () => focusLink(name);
+      listEl.append(row);
+    }
+  } else {
+    for (const [filename, links] of Object.entries(index.visual_mesh_to_links)) {
+      if (query && !`${filename} ${links.join(' ')}`.toLocaleLowerCase().includes(query)) continue;
+      const row = document.createElement('div'); row.className = 'row';
+      if (filename === selectedMeshFile) row.classList.add('selected');
+      const title = document.createElement('div'); title.className = 'name'; title.textContent = basename(filename);
+      const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `${links.length} 个实例 · ${filename}`;
+      row.append(title, sub);
+      row.onclick = () => selectLinks(links, links[0], filename);
+      listEl.append(row);
+    }
+  }
+}
+
+function renderFrames() {
+  const container = $('frameList'); container.replaceChildren();
+  for (const frame of frames) {
+    const row = document.createElement('div'); row.className = 'frame';
+    row.textContent = `${frame.frame_name} ← ${frame.source_link}`;
+    row.onclick = () => { selectLinks([frame.source_link], frame.source_link); focusLink(frame.source_link); };
+    container.append(row);
+  }
+  if (!frames.length) container.textContent = '尚未添加语义 frame';
+}
+
+function renderJoints() {
+  const container = $('jointList'); container.replaceChildren();
+  for (const [name, value] of Object.entries(cfg.joint_positions)) {
+    const row = document.createElement('label'); row.className = 'joint';
+    const label = document.createElement('span'); label.textContent = name; label.title = name;
+    const input = document.createElement('input'); input.type = 'number'; input.step = 'any'; input.value = value;
+    input.dataset.joint = name;
+    input.onchange = () => {
+      const joint = viewer.robot?.joints?.[name];
+      if (joint && Number.isFinite(Number(input.value))) joint.setJointValue(Number(input.value));
+      viewer.redraw?.();
+    };
+    row.append(label, input); container.append(row);
+  }
+}
+
+async function loadData() {
+  [cfg, index] = await Promise.all([
+    fetch('/api/config').then(r => r.json()), fetch('/api/index').then(r => r.json())]);
+  if (cfg.error || index.error) throw new Error(cfg.error || index.error);
+  frames = cfg.frames;
+  base = cfg.base;
+  cfg.ui ||= {}; cfg.ui.highlight ||= {};
+  cfg.viewer ||= {};
+  const allowJointDragging = cfg.viewer.allow_joint_dragging === true;
+  viewer.disableDragging = !allowJointDragging;
+  if (!allowJointDragging && viewer.dragControls && !dragControlsDisposed) {
+    viewer.dragControls.dispose();
+    dragControlsDisposed = true;
+  }
+  $('jointHelp').textContent = !allowJointDragging
+    ? '三维关节拖动已在 YAML 中关闭。revolute 单位 rad，prismatic 单位 m'
+    : '可在三维模型中拖动，数值会同步。revolute 单位 rad，prismatic 单位 m';
+  $('meshSource').value = cfg.viewer.mesh_source || 'visual';
+  $('viewport').style.background = cfg.ui.background_color || '#20242b';
+  $('baseName').value = base.frame_name;
+  $('urdfRoot').textContent = index.summary.root_links.join(', ') || '-';
+  $('baseSource').textContent = base.source_link;
+  $('modelSummary').textContent = `${index.summary.link_count} links · ${index.summary.unique_visual_mesh_count} meshes`;
+  $('outputs').textContent = `坐标：${cfg.outputs.frames_yaml}\n索引：${cfg.outputs.component_index_json}`;
+  renderList(); renderFrames(); renderJoints();
+}
+
+$('search').oninput = renderList;
+$('meshSource').onchange = () => {
+  cfg.viewer.mesh_source = $('meshSource').value;
+  restoreMaterials();
+  meshCache.clear();
+  loading.style.display = 'block';
+  loading.textContent = cfg.viewer.mesh_source === 'visual'
+    ? '正在加载彩色 DAE；首次加载会比 STL 慢…'
+    : '正在加载快速 collision STL…';
+  viewer.urdf = `/model.urdf?mesh_source=${encodeURIComponent(cfg.viewer.mesh_source)}&v=${Date.now()}`;
+  status('显示模式已切换；点击“保存工作台”可把选择写入 YAML');
+};
+$('tabLinks').onclick = () => { tab='links'; $('tabLinks').classList.add('active'); $('tabMeshes').classList.remove('active'); renderList(); };
+$('tabMeshes').onclick = () => { tab='meshes'; $('tabMeshes').classList.add('active'); $('tabLinks').classList.remove('active'); renderList(); };
+$('setBase').onclick = () => {
+  if (!primaryLink) return status('请先选择一个 link', true);
+  const name = $('baseName').value.trim();
+  if (!frameNameOk(name)) return status('基准名称必须是字母开头的字母/数字/下划线', true);
+  base = {...base, source_link:primaryLink, frame_name:name};
+  $('baseSource').textContent = primaryLink; renderList();
+  status(`已暂存基准：${name} ← ${primaryLink}；点击保存后写入 YAML`);
+};
+$('upsertFrame').onclick = () => {
+  if (!primaryLink) return status('请先在三维模型或左侧列表中选择一个元件', true);
+  const name = $('frameName').value.trim() || defaultFrameName(primaryLink);
+  if (!frameNameOk(name)) return status('frame 名必须是字母开头的字母/数字/下划线', true);
+  const conflict = frames.find(f => f.frame_name === name && f.source_link !== primaryLink);
+  if (conflict) return status(`输出名称 ${name} 已用于 ${conflict.source_link}`, true);
+  try {
+    const entry = {frame_name:name, source_link:primaryLink, enabled:true,
+      local_offset:{xyz:[number('x'),number('y'),number('z')],
+                    rpy:[number('roll'),number('pitch'),number('yaw')]}};
+    frames = frames.filter(f => f.source_link !== primaryLink);
+    frames.push(entry); renderFrames();
+    $('frameName').value = name;
+    status(`已把所选元件 ${primaryLink} 加入导出列表；不会修改原 URDF。点击保存后生成坐标`);
+  } catch (error) { status(error.message, true); }
+};
+$('removeFrame').onclick = () => {
+  const before = frames.length;
+  frames = frames.filter(f => !(primaryLink && f.source_link === primaryLink));
+  renderFrames();
+  status(before === frames.length ? '当前所选元件不在导出列表中' : '已从导出列表移除；点击保存后写入 YAML');
+};
+$('save').onclick = async () => {
+  try {
+    const jointPositions = {};
+    for (const input of document.querySelectorAll('#jointList input')) {
+      const value = Number(input.value); if (!Number.isFinite(value)) throw new Error(`${input.dataset.joint} 不是数字`);
+      jointPositions[input.dataset.joint] = value;
+    }
+    const response = await fetch('/api/save', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({base, frames, joint_positions:jointPositions, viewer:cfg.viewer})});
+    const result = await response.json();
+    if (!response.ok || result.error) throw new Error(result.error || response.status);
+    status(`已保存 ${result.frame_count} 个 frame，并重新生成坐标 YAML`);
+    await loadData();
+  } catch (error) { status(`保存失败：${error.message}`, true); }
+};
+
+const raycaster = new THREE.Raycaster();
+function pickCandidates(event) {
+  if (!viewer.robot) return [];
+  const rect = viewer.getBoundingClientRect();
+  raycaster.setFromCamera({x:((event.clientX-rect.left)/rect.width)*2-1,
+    y:-((event.clientY-rect.top)/rect.height)*2+1}, viewer.camera);
+  const names = [];
+  for (const hit of raycaster.intersectObject(viewer.robot, true)) {
+    if (!hit.object.isMesh || hit.object.userData.vmbHelper) continue;
+    let node = hit.object;
+    while (node && !node.isURDFLink) node = node.parent;
+    if (node?.name && !names.includes(node.name)) names.push(node.name);
+  }
+  return names;
+}
+let down = null;
+let lastPick = null;
+viewer.addEventListener('pointerdown', event => down=[event.clientX,event.clientY]);
+viewer.addEventListener('pointerup', event => {
+  if (!down) return; const moved=Math.hypot(event.clientX-down[0],event.clientY-down[1]); down=null;
+  if (moved>7 || event.button!==0) return;
+  const candidates = pickCandidates(event);
+  if (!candidates.length) return;
+  const key = candidates.join('\u0000');
+  const samePlace = lastPick && Math.hypot(event.clientX-lastPick.x,event.clientY-lastPick.y) < 8
+    && lastPick.key === key;
+  const candidateIndex = samePlace ? (lastPick.index + 1) % candidates.length : 0;
+  lastPick = {x:event.clientX, y:event.clientY, key, index:candidateIndex};
+  const name = candidates[candidateIndex];
+  selectLinks([name],name,null,candidates);
+  if (candidates.length > 1) {
+    status(`此处检测到 ${candidates.length} 个重叠元件；可连续点击切换，或使用右侧候选下拉框（当前 ${candidateIndex + 1}/${candidates.length}）`);
+  }
+});
+viewer.addEventListener('pointermove', event => {
+  if (event.buttons) return;
+  const candidates=pickCandidates(event), hover=$('hover'), rect=viewer.getBoundingClientRect();
+  if (!candidates.length) { hover.style.display='none'; return; }
+  hover.textContent = candidates.length > 1
+    ? `${candidates[0]} · 此处 ${candidates.length} 个，点击后可选候选`
+    : candidates[0];
+  hover.style.display='block';
+  hover.style.left=`${event.clientX-rect.left+12}px`; hover.style.top=`${event.clientY-rect.top+12}px`;
+});
+viewer.addEventListener('contextmenu', event => event.preventDefault());
+viewer.addEventListener('urdf-processed', () => {
+  for (const [name,value] of Object.entries(cfg.joint_positions)) viewer.robot.joints[name]?.setJointValue(value);
+});
+viewer.addEventListener('angle-change', event => {
+  const joint = viewer.robot?.joints?.[event.detail];
+  const rawValue = joint?.jointValue;
+  const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
+  const input = [...document.querySelectorAll('#jointList input')]
+    .find(item => item.dataset.joint === event.detail);
+  if (input && Number.isFinite(Number(value))) input.value = Number(value).toFixed(6);
+  status(`已拖动关节 ${event.detail}；点击保存后，这个位置将用于坐标计算`);
+});
+viewer.addEventListener('geometry-loaded', () => { loading.style.display='none'; applyHighlight(); status('模型加载完成，可以点击元件'); });
+viewer.addEventListener('urdf-error', event => { loading.textContent=`URDF 加载失败：${event.detail || ''}`; status('模型加载失败',true); });
+
+try {
+  await loadData();
+  viewer.urdf=`/model.urdf?mesh_source=${encodeURIComponent(cfg.viewer.mesh_source || 'visual')}&v=${Date.now()}`;
+} catch (error) {
+  loading.textContent=`启动失败：${error.message}`; status(error.message,true);
+}
+</script>
+</body>
+</html>

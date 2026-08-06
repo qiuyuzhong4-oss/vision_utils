@@ -1,0 +1,78 @@
+schema_version: 1
+model:
+  package_name: c_description
+  package_dir: /home/liantian/桌面/c_description
+  urdf: urdf/c_description.urdf
+  expand_xacro: false
+  xacro_args: []
+  package_paths: {}
+base:
+  source_link: c_74_0508530617lg_1__c_74XRU2012UUCC0P5_530617lg_1
+  frame_name: base_link
+  local_offset:
+    xyz:
+    - 0
+    - 0
+    - 0
+    rpy:
+    - 0
+    - 0
+    - 0
+joint_positions:
+  c_1_13__c_40_2__c_2: 0
+  c_2__c_1_31: 0
+  c_1_2__c_1_13__mid360_0514_1: 0.19347
+frames:
+- frame_name: front_sick_link
+  source_link: SICK_1
+  enabled: true
+  local_offset:
+    xyz:
+    - 0
+    - 0
+    - 0
+    rpy:
+    - 0
+    - 0
+    - 0
+- frame_name: lidar_link
+  source_link: c_1_13__mid360_0514_1
+  enabled: true
+  local_offset:
+    xyz:
+    - 0
+    - 0
+    - 0
+    rpy:
+    - 0
+    - 0
+    - 0
+ui:
+  language: zh-CN
+  background_color: '#20242b'
+  selection:
+    model_click: single_link_instance
+    mesh_file_click: all_link_instances
+    focus_on_select: true
+  highlight:
+    selected_color: '#ffcc00'
+    selected_opacity: 1.0
+    # 保持 visual DAE 的 SolidWorks 原配色；需要强调选中件时只叠加黄色。
+    unselected_opacity: 1.0
+    show_selected_axes: true
+    axes_length_m: 0.15
+  component_tree:
+    show_link_name: true
+    show_mesh_filename: true
+    hide_link_patterns: []
+validation:
+  require_single_root: true
+  missing_mesh: error
+  enforce_joint_limits: true
+viewer:
+  mesh_source: visual
+  allow_joint_dragging: false
+output:
+  frames_yaml: ../generated/c_description/semantic_frames.yaml
+  component_index_json: ../generated/c_description/component_index.json
+  round_digits: 9

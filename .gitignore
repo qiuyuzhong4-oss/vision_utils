@@ -1,20 +1,20 @@
-# Python caches
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
 
-# ROS / colcon build outputs
+# ROS 2 / colcon
 build/
 install/
 log/
+generated/
 .cache/
 .colcon/
 
-# Local editor / OS files
+# Editors and operating systems
 .vscode/
 .idea/
 .DS_Store
@@ -22,59 +22,23 @@ Thumbs.db
 *.swp
 *.swo
 
-# Secrets / local credentials
+# Secrets
 .env
 .env.*
 !.env.template
 *.pem
 *.key
 
-# Generated reports and scratch outputs
-# Keep curated docs/reports under models/exported, but ignore ad-hoc generated folder.
-generated/
-
-# Downloaded external examples and local import staging.
-# These are large and reproducible/local; keep curated metadata under models/ instead.
-imports/
-
-# Raw mechanical CAD snapshots: keep manifests/README, ignore heavy CAD payloads.
-models/raw/**/solidworks/
-models/raw/**/*.SLDPRT
-models/raw/**/*.sldprt
-models/raw/**/*.SLDASM
-models/raw/**/*.sldasm
-models/raw/**/*.SLDDRW
-models/raw/**/*.slddrw
-models/raw/**/*.STEP
-models/raw/**/*.step
-models/raw/**/*.STP
-models/raw/**/*.stp
-
-# Large archives / handoff packs
+# Large local artifacts
 *.zip
 *.7z
 *.rar
 *.tar
 *.tar.gz
 *.tgz
-
-# Exported binary meshes and generated robot outputs.
-# Track templates/manifests/xacro; keep empty dirs via .gitkeep.
-models/exported/**/meshes/*
-!models/exported/**/meshes/.gitkeep
-models/exported/**/urdf/*
-!models/exported/**/urdf/.gitkeep
-models/exported/**/test_exports/*
-!models/exported/**/test_exports/.gitkeep
-models/exported/**/onshape_import/*.zip
-models/exported/**/reports/*.json
-
-# Large map / simulation artifacts
 *.posegraph
 *.db3
 *.mcap
 *.bag
 *.bag.active
-
-# Logs
 *.log
